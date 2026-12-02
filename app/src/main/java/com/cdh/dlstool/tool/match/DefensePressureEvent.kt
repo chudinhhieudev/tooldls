@@ -20,6 +20,8 @@ class DefensePressureEvent : GameEvent {
     override val cooldownMs: Long = 0L
 
     private var lastMode: String? = null
+    private var side: MatchSide? = null
+    private var misses = 0
 
     override fun findTap(screen: ScreenText): ScreenTap? = null
 
@@ -31,16 +33,30 @@ class DefensePressureEvent : GameEvent {
     ): GameAction? {
         val screenW = bitmap.width * scaleX
         val screenH = bitmap.height * scaleY
-        if (!screen.inMatch(screenW, screenH)) {
-            lastMode = null
-            ToolController.setMatchSide(null)
-            return null
+        val attackScore = HudSideMatcher.bestAttack(bitmap)
+        val defenseScore = if (HudSideMatcher.matched(attackScore)) 0.0 else HudSideMatcher.bestDefense(bitmap)
+        val nextSide = when {
+            HudSideMatcher.matched(attackScore) -> MatchSide.ATTACK
+            HudSideMatcher.matched(defenseScore) -> MatchSide.DEFENSE
+            else -> null
+        }
+        if (nextSide == null) {
+            if (++misses >= MISS_LIMIT) {
+                lastMode = null
+                side = null
+                ToolController.setMatchSide(null)
+            }
+            if (side == null) return null
+        } else {
+            misses = 0
+            side = nextSide
         }
         val fromX = screenW * JOYSTICK_X
         val fromY = screenH * JOYSTICK_Y
         val toY = fromY - screenH * DRAG_UP
-        if (screen.hasPhrase("LOFTED", "KICK")) {
-            logMode("defense")
+        val holding = side ?: return null
+        if (holding == MatchSide.DEFENSE) {
+            logMode("defense", attackScore, defenseScore)
             val button = screen.buttonB(screenW, screenH)
             return GameAction.Defend(
                 fromX = fromX,
@@ -52,7 +68,7 @@ class DefensePressureEvent : GameEvent {
             )
         }
         val shoot = bitmap.ballInPenaltyBox()
-        logMode(if (shoot) "attack-shoot" else "attack")
+        logMode(if (shoot) "attack-shoot" else "attack", attackScore, defenseScore)
         val button = if (shoot) screen.buttonA(screenW, screenH) else null
         return GameAction.Defend(
             fromX = fromX,
@@ -64,12 +80,12 @@ class DefensePressureEvent : GameEvent {
         )
     }
 
-    private fun logMode(mode: String) {
+    private fun logMode(mode: String, attackScore: Double, defenseScore: Double) {
         val side = if (mode.startsWith("attack")) MatchSide.ATTACK else MatchSide.DEFENSE
         ToolController.setMatchSide(side)
         if (lastMode == mode) return
         lastMode = mode
-        Log.i(TAG, "match mode=$mode")
+        Log.i(TAG, "match mode=$mode attack=${"%.2f".format(attackScore)} defense=${"%.2f".format(defenseScore)}")
     }
 
     private companion object {
@@ -85,6 +101,7 @@ class DefensePressureEvent : GameEvent {
         const val BOX_T = 0.690f
         const val BOX_R = 0.548f
         const val BOX_B = 0.770f
+        const val MISS_LIMIT = 3
     }
 }
 
@@ -157,40 +174,6 @@ private fun Bitmap.isBallPixel(x: Int, y: Int): Boolean {
     return red > 210 && green > 210 && blue > 200 && abs(red - green) < 35 && abs(green - blue) < 35
 }
 
-private val clockText = Regex("""\d{1,2}:\d{2}""")
-
-private fun ScreenText.inMatch(screenW: Float, screenH: Float): Boolean {
-    if (hasPhrase("LOW", "KICK") || hasPhrase("HARD", "KICK") || hasPhrase("LOFTED", "KICK")) return true
-    if (hasPhrase("PRESSURE") || hasPhrase("SLIDE", "TACKLE")) return true
-    return hasClock() && buttonB(screenW, screenH) != null
-}
-
-private fun ScreenText.hasClock(): Boolean = hits.any { clockText.containsMatchIn(it.text) }
-
-private fun ScreenText.hasPhrase(vararg parts: String): Boolean {
-    if (findButton(parts.joinToString(separator = "")) != null) return true
-    if (parts.size == 1) return false
-    val starts = hits.filter { it.text.normalized() == parts[0] }
-    for (start in starts) {
-        var previous = start
-        var matched = true
-        for (part in parts.drop(1)) {
-            val next = hits.firstOrNull {
-                it.text.normalized() == part &&
-                    it.isSameRow(start) &&
-                    it.centerX > previous.centerX
-            }
-            if (next == null) {
-                matched = false
-                break
-            }
-            previous = next
-        }
-        if (matched) return true
-    }
-    return false
-}
-
 private fun ScreenText.buttonA(screenW: Float, screenH: Float): TextHit? {
     return hits
         .filter {
@@ -210,5 +193,3 @@ private fun ScreenText.buttonB(screenW: Float, screenH: Float): TextHit? {
         }
         .maxByOrNull { it.centerX + it.centerY }
 }
-
-private fun TextHit.isSameRow(other: TextHit): Boolean = abs(centerY - other.centerY) <= 48f

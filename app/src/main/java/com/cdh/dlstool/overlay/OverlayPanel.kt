@@ -29,9 +29,7 @@ internal class OverlayControl(
         }
         val attack = side == MatchSide.ATTACK
         modeBadge.visibility = View.VISIBLE
-        modeBadge.background = circle(
-            if (attack) "#E65100" else "#1565C0",
-        )
+        modeBadge.background = circle(if (attack) "#E65100" else "#1565C0")
         modeIcon.setImageResource(
             if (attack) R.drawable.ic_overlay_attack else R.drawable.ic_overlay_defense,
         )
@@ -61,7 +59,10 @@ internal fun createOverlayControl(context: Context): OverlayControl {
         importantForAccessibility = ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     val panel = FrameLayout(context).apply {
-        background = circle("#D01C2433")
+        background = GradientDrawable().apply {
+            cornerRadius = size / 2f
+            setColor(Color.parseColor("#D01C2433"))
+        }
         clipToOutline = true
         isClickable = true
         isFocusable = true
