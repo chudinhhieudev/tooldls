@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DLS Tool</string>
+    <string name="accessibility_service_label">DLS Tool</string>
+    <string name="accessibility_service_description">Bật dịch vụ này để DLS Tool đọc màn hình game và bấm nút trong menu khi bạn bật Play. Bạn có thể tắt lại trong Cài đặt bất cứ lúc nào.</string>
+    <string name="overlay_play">Play</string>
+    <string name="overlay_stop">Stop</string>
+    <string name="overlay_attack">Tấn công</string>
+    <string name="overlay_defense">Phòng thủ</string>
+    <string name="overlay_notification_channel">Công cụ</string>
+    <string name="overlay_notification_title">Công cụ đang bật</string>
+    <string name="overlay_notification_text">Play và Stop đang hiện trên màn hình.</string>
+</resources>
